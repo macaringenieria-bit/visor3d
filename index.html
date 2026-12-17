@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>Visor 3D</title>
+<style>
+:root{--bg:#eef1f0;--card:#fff;--ink:#16282b;--mut:#5d7074;--line:#d5dddc;--brand:#0f5c66}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1719;--card:#182326;--ink:#e6eeee;--mut:#9db0b3;--line:#2b3a3d;--brand:#1c7f8c}}
+*{box-sizing:border-box}html,body{height:100%;margin:0}body{background:var(--bg);color:var(--ink);font:14px/1.4 system-ui,Segoe UI,Roboto,sans-serif;display:flex;flex-direction:column}
+header{background:var(--brand);color:#fff;padding:8px 12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}header b{font-size:16px;margin-right:auto}
+button{font:inherit;cursor:pointer;border:1px solid #fff8;background:transparent;color:#fff;border-radius:6px;padding:4px 9px}button.on{background:#fff;color:var(--brand)}
+#wrap{flex:1;display:grid;grid-template-columns:1fr 300px;min-height:0}#stage{position:relative;min-height:0}#stage canvas{display:block;width:100%;height:100%}
+#side{background:var(--card);border-left:1px solid var(--line);overflow:auto;padding:8px}
+.rk{display:flex;gap:8px;align-items:center;width:100%;text-align:left;background:none;color:var(--ink);border:0;border-bottom:1px solid var(--line);border-radius:0;padding:6px 4px}.rk.on{outline:2px solid var(--brand)}.rk i{width:10px;height:10px;border-radius:50%;flex:none}.rk span{flex:1}
+#tip{position:absolute;pointer-events:none;background:#000c;color:#fff;font-size:12px;padding:3px 7px;border-radius:5px;display:none}
+#open{display:none;margin:8px 0;padding:10px;background:var(--brand);color:#fff;border-radius:8px;text-align:center;text-decoration:none;font-weight:700}
+.note{font-size:12px;color:var(--mut)}@media(max-width:760px){#wrap{grid-template-columns:1fr;grid-template-rows:55% 45%}#side{border-left:0;border-top:1px solid var(--line)}}
+</style></head><body>
+<header><b id="ttl">Visor 3D</b><button id="bexp">Despiece</button><button id="bxr" class="on">Rayos X</button><button id="brot">Rotación</button></header>
+<div id="wrap"><div id="stage"><div id="tip"></div></div><div id="side"><a id="open" rel="noreferrer">Abrir en la app</a><div id="rank"></div><p class="note" id="msg"></p></div></div>
+<script src="three.min.js"></script><script src="OrbitControls.js"></script><script>// Visor 3D esquemático de bomba tríplex. Sin datos: solo geometría genérica y nombres de piezas.
+const SUBS=['Power End','Pistones','Cilindros','Valvulas','Culatas','Refrigeracion Pistones','Tuberia Manifold','Amortiguacion Presion Succion','Amortiguacion Presion Descarga','Proteccion Alivio de Presion','Spools Descarga Bomba','Valvula de Alta Presion Descarga','Valvula de Succion','Valvula de Drenaje','Valvula de Lavado','Transmision Reductor','Transmision Enfriador','Lubricacion Principal','Lubricacion Microfiltrado','Energia Electrica Arrancador'];
+const LCOL={ALTO:0xc62828,MEDIO:0xe0a100,BAJO:0x2e9e4f,NA:0x8a979a};
+function createViewer(stage,cb){
+ const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));stage.prepend(renderer.domElement);
+ const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(40,1,.1,200),ctl=new THREE.OrbitControls(cam,renderer.domElement);ctl.enableDamping=true;
+ scene.add(new THREE.HemisphereLight(0xffffff,0x556066,.95));const dl=new THREE.DirectionalLight(0xffffff,.7);dl.position.set(6,10,8);scene.add(dl);
+ const grid=new THREE.GridHelper(26,26,0x9fb0b3,0xc9d3d4);grid.position.y=-1.56;scene.add(grid);
+ const parts=[],H=Math.PI/2,B=(x,y,z)=>new THREE.BoxGeometry(x,y,z),C=(r,h,r2)=>new THREE.CylinderGeometry(r2==null?r:r2,r,h,28),SP=r=>new THREE.SphereGeometry(r,24,18),T=(R,r)=>new THREE.TorusGeometry(R,r,10,28);
+ function add(name,sub,geo,p,o={}){const m=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:0x8a979a,roughness:.6,metalness:.15,transparent:true}));m.position.set(...p);if(o.rz)m.rotation.z=o.rz;if(o.rx)m.rotation.x=o.rx;if(o.ry)m.rotation.y=o.ry;
+  m.userData={name,sub:sub||null,kw:o.kw||null,fab:o.fab||null,shell:!!o.shell,home:new THREE.Vector3(...p)};scene.add(m);parts.push(m);return m}
+ // --- estructura y terminal de potencia (cigüeñal en Z, carrera en X)
+ add('Bastidor base (skid)',null,B(8,.18,7),[1.4,-1.47,1.8]);
+ add('Carcasa del terminal de potencia','Power End',B(2.5,1.9,3.0),[0,-.3,0],{shell:1,kw:'TAPA INSPECCI|FILTRO DE VENTILACI|COVER|PLACA FINAL|DISCO DE SALPIC'});
+ add('Cigüeñal','Power End',C(.3,2.7),[-.1,-.2,0],{rx:H,fab:'cig'});
+ [-.8,0,.8].forEach(z=>add('Excéntrica del cigüeñal','Power End',C(.52,.26),[-.1,-.2,z],{rx:H,fab:'cig'}));
+ add('Corona dentada','Power End',C(.9,.2),[-.1,-.2,-1.12],{rx:H,kw:'CORONA',fab:'eng'});
+ add('Eje piñón','Power End',C(.14,3.7),[-1.02,-.6,.45],{rx:H,kw:'PIÑON',fab:'pin'});
+ add('Piñón','Power End',C(.22,.24),[-1.02,-.6,-1.12],{rx:H,kw:'PIÑON',fab:'eng'});
+ [1.32,-1.32].forEach((z,i)=>add('Rodamiento de bancada '+(i?'lado libre':'lado motor'),'Power End',T(.42,.1),[-.1,-.2,z],{kw:'RODAMIENTO DE BANCADA|ALOJAMIENTO|MANGUITO',fab:'ban'}));
+ [1.4,-.75].forEach((z,i)=>add('Rodamiento del eje piñón '+(i?'lado libre':'lado motor'),'Power End',T(.2,.06),[-1.02,-.6,z],{kw:'RODAMIENTO DE PIÑON|RETEN DE PIÑON',fab:'pin'}));
+ [-.8,0,.8].forEach((z,i)=>{const n=' '+(i+1);
+  add('Biela'+n,'Power End',B(1.05,.2,.2),[.55,-.2,z],{kw:'RODAMIENTO DE BIELA',fab:'bie'});
+  add('Cruceta'+n,'Power End',B(.42,.5,.46),[1.15,-.2,z],{kw:'RODAMIENTO DE CRUCETA|PERNO PIN',fab:'cru'});
+  add('Pin de cruceta'+n,'Power End',C(.09,.5),[1.15,-.2,z],{rx:H,kw:'PERNO PIN|RODAMIENTO DE CRUCETA',fab:'cru'});
+  add('Guía deslizante superior (slideway)'+n,'Power End',B(.75,.05,.5),[1.15,.1,z],{kw:'CORREDERAS',fab:'sli'});
+  add('Guía deslizante inferior (slideway)'+n,'Power End',B(.75,.05,.5),[1.15,-.5,z],{kw:'CORREDERAS',fab:'sli'});
+  add('Vástago de cruceta'+n,'Power End',C(.07,.55),[1.62,-.2,z],{rz:H});
+  add('Prensaestopas / caja de retenes'+n,'Power End',C(.15,.12),[1.42,-.2,z],{rz:H,kw:'RETEN \\(CAJA|CAJA PORTA RETENES'});
+  add('Abrazadera de vástago (lado cruceta)'+n,'Pistones',T(.1,.04),[1.9,-.2,z],{ry:H,kw:'ABRAZADERA',fab:'abr'});
+  add('Vástago intermedio / pieza de conexión'+n,'Pistones',C(.065,.22),[2.02,-.2,z],{rz:H,kw:'PIEZA DE CONEXI|PIEZA INTERMEDIA|VARILLA SECUNDARIA'});
+  add('Abrazadera de vástago (lado pistón)'+n,'Pistones',T(.1,.04),[2.14,-.2,z],{ry:H,kw:'ABRAZADERA',fab:'abr'});
+  add('Vástago del pistón'+n,'Pistones',C(.05,.5),[2.4,-.2,z],{rz:H,kw:'VÁSTAGO DEL PIST',fab:'pis'});
+  add('Pistón 7½"'+n,'Pistones',C(.2,.22),[2.72,-.2,z],{rz:H,kw:'CUERPO DEL PIST|GOMA DE PIST|PISTON TUERCA|PLACA DE RETENCI|ANILLO',fab:'pis'});
+  add('Camisa / forro del cilindro'+n,'Cilindros',C(.27,.85),[2.68,-.2,z],{rz:H,shell:1,kw:'FORRO|JUNTA COMPACTA|SELLO 0771',fab:'cam'});
+  add('Brida tensora de la camisa'+n,'Cilindros',T(.3,.05),[2.3,-.2,z],{ry:H,kw:'BRIDA TENSORA|TORNILLO TENSOR|TUERCA',fab:'cam'});
+  add('Disco / anillo de desgaste'+n,'Cilindros',T(.26,.035),[3.08,-.2,z],{ry:H,kw:'DISCO DE DESGASTE',fab:'des'});
+  add('Módulo de succión'+n,'Culatas',B(.55,.62,.6),[3.4,-.72,z],{shell:1,kw:'ESPÁRRAGO|TUERCA|JUNTA RD|PERNO M 42'});
+  add('Módulo de descarga'+n,'Culatas',B(.55,.7,.6),[3.4,.0,z],{shell:1,kw:'ESPÁRRAGO|TUERCA|SELLO|PLACA'});
+  add('Válvula de succión (cono, asiento y resorte)'+n,'Valvulas',C(.14,.3,.2),[3.4,-.72,z],{kw:'CONO|ASIENTO|RESORTE|GUIA DE VALVULA|VALVULA SELLO|TUERCA DE VALVULA',fab:'val'});
+  add('Válvula de descarga (cono, asiento y resorte)'+n,'Valvulas',C(.14,.3,.2),[3.4,.0,z],{kw:'CONO|ASIENTO|RESORTE|GUIA DE VALVULA|VALVULA SELLO|TUERCA DE VALVULA',fab:'val'});
+  add('Cierre hidráulico de válvula (descarga)'+n,'Valvulas',C(.24,.22),[3.4,.48,z],{kw:'CIERRE DE VÁLVULA|ANILLO ROSCADO|TAPA ATORNILLADA|PIEZA DE PRESI|SELLO DE CUBIERTA|INSERTAR CUBIERTA',fab:'cie'});
+  add('Cierre hidráulico de válvula (succión)'+n,'Valvulas',C(.22,.2),[3.8,-.72,z],{rz:H,kw:'CIERRE DE VÁLVULA|ANILLO ROSCADO|TAPA ATORNILLADA|PIEZA DE PRESI|SELLO DE CUBIERTA',fab:'cie'});
+ });
+ [-.4,.4].forEach(z=>add('Conexión de presión telescópica','Culatas',C(.12,.22),[3.4,.05,z],{rx:H,kw:'CONEXIÓN DE PRESI'}));
+ add('Cámara de vástagos','Refrigeracion Pistones',B(.8,1.3,2.9),[1.85,-.3,0],{shell:1});
+ add('Tanque de refrigeración de camisas','Refrigeracion Pistones',B(.7,.4,1.6),[1.9,-1.18,0],{kw:'PIEZA DE CONEXIÓN MANGURAS',fab:'ref'});
+ add('Bomba de refrigerante','Refrigeracion Pistones',C(.16,.5),[1.9,-1.12,-2.0],{rx:H,kw:'BOMBA REFRIGERANTE|MOTOR',fab:'ref'});
+ add('Colector de succión','Tuberia Manifold',C(.2,3.3),[3.4,-1.2,0],{rx:H});
+ add('Colector de presión (descarga)','Tuberia Manifold',C(.17,1.1),[3.4,.05,1.75],{rx:H});
+ add('Cruz del colador de descarga','Tuberia Manifold',B(.5,.5,.5),[3.4,.05,2.45],{fab:'col'});
+ add('Amortiguador de succión','Amortiguacion Presion Succion',SP(.42),[3.4,-.78,-2.15],{fab:'amos'});
+ add('Amortiguador de descarga','Amortiguacion Presion Descarga',SP(.52),[3.4,.82,2.45],{fab:'amod'});
+ add('Válvula de alivio de presión','Proteccion Alivio de Presion',C(.13,.6),[3.95,.05,2.45],{rz:H});
+ add('Spool de descarga','Spools Descarga Bomba',C(.17,1.5),[3.4,.05,3.45],{rx:H});
+ add('Válvula de alta presión de descarga','Valvula de Alta Presion Descarga',B(.4,.45,.4),[3.4,.05,4.4]);
+ add('Válvula de succión de línea','Valvula de Succion',B(.42,.45,.4),[3.4,-1.2,1.95]);
+ add('Válvula de drenaje','Valvula de Drenaje',C(.1,.4),[3.4,-1.36,-.8]);
+ add('Válvula de lavado','Valvula de Lavado',C(.1,.4),[4.1,-1.2,-1.2],{rz:H});
+ // --- accionamiento y auxiliares
+ add('Acople de baja velocidad',null,C(.3,.3),[-1.02,-.6,2.45],{rx:H});
+ add('Reductor','Transmision Reductor',B(1.3,1.3,1.1),[-1.02,-.5,3.2]);
+ add('Enfriador de aceite del reductor','Transmision Enfriador',B(.5,.6,.7),[-2.2,-.95,3.2]);
+ add('Acople de alta velocidad',null,C(.22,.3),[-1.02,-.35,3.95],{rx:H});
+ add('Motor principal',null,C(.62,1.9),[-1.02,-.35,5.05],{rx:H});
+ add('Bomba de engranajes de lubricación','Lubricacion Principal',C(.16,.5),[-1.9,-1.15,-.3],{rx:H,fab:'lub'});
+ add('Filtro dúplex de aceite','Lubricacion Principal',C(.18,.6),[-1.9,-.95,-1.0],{kw:'FILTRO',fab:'lub'});
+ add('Equipo de microfiltrado','Lubricacion Microfiltrado',B(.5,.9,.5),[-1.9,-.95,-1.9]);
+ add('Arrancador / tablero eléctrico','Energia Electrica Arrancador',B(.5,1.7,1.1),[-2.7,-.6,5.1]);
+ const ctr=new THREE.Vector3(1.0,-.35,1.3);let lv={},sel=null,xr=true,vis=null,expl=0,explT=0;
+ function paint(){parts.forEach(m=>{const u=m.userData,l=u.sub?(lv[u.sub]||'NA'):'NA';m.material.color.setHex(u.sub?LCOL[l]:0xb7c1c3);
+  const on=!sel||(u.sub&&sel.has(u.sub));m.visible=!(vis&&u.sub&&!vis.has(l));
+  m.material.opacity=(u.shell&&xr)?(on?.16:.06):(on?1:.13);m.material.depthWrite=m.material.opacity>.5;m.material.emissive.setHex(sel&&on&&!u.shell?0x1a1a1a:0)})}
+ function resize(){const w=stage.clientWidth,h=stage.clientHeight;if(!w)return;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
+ addEventListener('resize',resize);
+ const VIEWS={iso:[7.6,4.6,9.6],lat:[1,.3,14.5],fro:[15,.3,1.3],sup:[1,15.5,1.4]};
+ function view(k){cam.position.set(...VIEWS[k]);ctl.target.copy(ctr)}
+ (function loop(){requestAnimationFrame(loop);expl+=(explT-expl)*.12;
+  parts.forEach(m=>{const d=m.userData.home.clone().sub(ctr);d.y*=.6;m.position.copy(m.userData.home).addScaledVector(d,expl*.5)});ctl.update();renderer.render(scene,cam)})();
+ const ray=new THREE.Raycaster(),mp=new THREE.Vector2();let down=null;
+ function hit(e){const r=renderer.domElement.getBoundingClientRect();mp.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(mp,cam);
+  const hs=ray.intersectObjects(parts).filter(h=>h.object.visible&&h.object.material.opacity>.3);return hs[0]&&hs[0].object}
+ const el=renderer.domElement;el.style.touchAction='none';
+ el.addEventListener('pointerdown',e=>down=[e.clientX,e.clientY]);
+ el.addEventListener('pointerup',e=>{if(down&&Math.hypot(e.clientX-down[0],e.clientY-down[1])<6){const o=hit(e);cb.onPick&&cb.onPick(o?o.userData:null)}});
+ el.addEventListener('pointermove',e=>{const o=hit(e);cb.onHover&&cb.onHover(o?o.userData:null,e)});
+ view('iso');resize();paint();
+ return{setLevels(m){lv=m;paint()},select(s){sel=s&&s.size?s:null;paint()},setExplode(v){explT=v},setXray(b){xr=b;paint()},setRotate(b){ctl.autoRotate=b},setVisible(s){vis=s;paint()},view,resize,
+  partsOf(sub){return parts.map(p=>p.userData).filter(u=>u.sub===sub)}}
+}
+</script>
+<script>
+// Lee solo el fragmento del enlace: e=etiqueta, l=20 letras (A,M,B,N), r=dirección de regreso. Nada se envía a ningún servidor.
+const P=new URLSearchParams(location.hash.slice(1)),MAP={A:'ALTO',M:'MEDIO',B:'BAJO',N:'NA'},ORD={ALTO:3,MEDIO:2,BAJO:1,NA:0};
+const tag=(P.get('e')||'').replace(/[^\w .-]/g,'').slice(0,20),ls=(P.get('l')||'').toUpperCase();let back=null;
+try{const u=new URL(P.get('r')||'');if(u.protocol==='https:'&&/(^|\.)powerapps\.com$/.test(u.hostname))back=u}catch(e){}
+const L={};SUBS.forEach((s,i)=>L[s]=MAP[ls[i]]||'NA');let sel=null;
+document.getElementById('ttl').textContent='Visor 3D'+(tag?' · '+tag:'');
+const V=createViewer(document.getElementById('stage'),{onPick(u){sel=u&&u.sub?u.sub:null;draw()},onHover(u,e){const t=document.getElementById('tip');if(u){t.style.display='block';t.style.left=(e.clientX+12)+'px';t.style.top=(e.clientY-40)+'px';t.textContent=u.name}else t.style.display='none'}});
+V.setLevels(L);
+function draw(){V.select(sel?new Set([sel]):null);const R=document.getElementById('rank');R.textContent='';
+ SUBS.map((s,i)=>[s,L[s],i]).sort((a,b)=>ORD[b[1]]-ORD[a[1]]).forEach(([s,l,i])=>{const b=document.createElement('button');b.className='rk'+(sel===s?' on':'');const d=document.createElement('i');d.style.background='#'+LCOL[l].toString(16).padStart(6,'0');const n=document.createElement('span');n.textContent=s;const k=document.createElement('small');k.textContent=l==='NA'?'sin dato':l;b.append(d,n,k);b.onclick=()=>{sel=sel===s?null:s;draw()};R.append(b)});
+ const o=document.getElementById('open');if(back&&sel){const u=new URL(back);u.searchParams.set('sub',String(SUBS.indexOf(sel)));o.href=u.href;o.style.display='block';o.textContent='Abrir «'+sel+'» en la app'}else o.style.display='none';
+ document.getElementById('msg').textContent=ls?'Los niveles llegaron en el enlace. El detalle de repuestos y stock solo se ve dentro de la app.':'Este visor no contiene datos. Ábrelo desde la app para ver los niveles.'}
+function tog(id,fn){const b=document.getElementById(id);b.onclick=()=>{b.classList.toggle('on');fn(b.classList.contains('on'))}}
+tog('bexp',v=>V.setExplode(v?1:0));tog('bxr',v=>V.setXray(v));tog('brot',v=>V.setRotate(v));draw();
+</script></body></html>

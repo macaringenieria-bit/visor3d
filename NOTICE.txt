@@ -1,0 +1,2 @@
+Visor 3D esquematico. No contiene datos.
+Incluye three.js r128 y OrbitControls (licencia MIT, https://github.com/mrdoob/three.js).
